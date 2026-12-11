@@ -69,6 +69,9 @@ input[type=radio],input[type=checkbox],input[type=range]{accent-color:var(--red)
 #sug p{margin:3px 0 0;font-size:13px;color:var(--dim)}
 .msg{font-size:13px;color:var(--dim);margin:0}
 .warn{color:var(--amb)}
+#stTab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}#stTab th,#stTab td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--ln)}#stTab th{color:var(--dim);font-weight:500;font-size:12px}
+pre{background:#14171a;border:1px solid var(--ln);border-radius:6px;padding:8px;font-size:12px;white-space:pre-wrap;margin:0}
+code{background:#14171a;border-radius:4px;padding:1px 5px}
 .dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px}
 @media(max-width:860px){.dl{grid-template-columns:minmax(0,1fr)}}
 #dres .big{font-family:"Inter Tight",Inter,sans-serif;font-size:clamp(22px,3vw,28px);line-height:1.1;margin:4px 0 6px}
@@ -105,7 +108,7 @@ ol{padding-left:20px;margin:0}ol li{margin-bottom:6px;max-width:80ch}
       <p class="msg" id="modeHelp"></p>
     </fieldset>
     <fieldset><legend>3 · Analisi</legend>
-      <label>Curva obiettivo<select id="target"><option value="flat">Piatta (fedele al disco)</option><option value="live" selected>Live pop/rock (sub +6 dB, alti morbidi)</option><option value="club">Dance/club (sub +10 dB)</option><option value="voce">Parlato/acustico</option></select></label>
+      <label>Curva obiettivo<select id="target"><option value="flat">Piatta (fedele al disco)</option><option value="live" selected>Live pop/rock (sub +6 dB, alti morbidi)</option><option value="club">Dance/club (sub +10 dB)</option><option value="voce">Parlato/acustico</option><option value="studio">Studio (neutra, leggero tilt)</option></select></label>
       <label>Tempo di media<select id="avg"><option value="3">Veloce (3 s)</option><option value="10" selected>Normale (10 s)</option><option value="30">Lenta (30 s)</option><option value="0">Infinita (tutto il brano)</option></select></label>
       <div class="row"><button id="resetBtn">Azzera media</button><button id="snapBtn">Salva posizione</button></div>
       <div class="row"><label class="chk"><input type="checkbox" id="useSnaps">Consigli sulla media delle posizioni</label><button id="clrSnap">Cancella posizioni</button></div>
@@ -147,6 +150,31 @@ ol{padding-left:20px;margin:0}ol li{margin-bottom:6px;max-width:80ch}
 </section>
 
 <section class="band">
+  <h2>Correzione studio (casse di casa)</h2>
+  <p class="msg" style="margin-bottom:12px">Calcola pochi filtri che rendono neutro l'ascolto in studio, così il mix si traduce su qualsiasi impianto. Massimo 8 filtri, soprattutto tagli, boost al massimo +3 dB, solo tra 35 Hz e 12 kHz. Usa la curva «Studio» e la media di più posizioni.</p>
+  <div class="dl">
+    <div class="card" style="display:flex;flex-direction:column;gap:8px">
+      <label>Curva studio<select id="stCurve"><option value="studio" selected>Neutra con leggero tilt (consigliata)</option><option value="flat">Piatta</option></select></label>
+      <button id="stCalc" class="go">Calcola correzione</button>
+      <div class="row"><button id="stDl" disabled>Scarica file Equalizer APO</button><button id="stCopy" disabled>Copia testo</button></div>
+      <p class="msg" id="stMsg">Fai prima la misura (vedi «Come usarla» qui sotto).</p>
+      <div id="stOut"></div>
+    </div>
+    <div><div class="fig s" style="margin-top:0;height:260px"><canvas id="stc"></canvas></div>
+      <div class="cap"><span class="key"><i style="background:#e8251a"></i>misura (prima)<i style="background:#4ea3e0"></i>correzione<i style="background:#e6eaed"></i>risultato previsto</span><span>scostamento dalla curva studio, dB</span></div></div>
+  </div>
+  <h2 style="margin-top:18px">Come usarla</h2>
+  <ol>
+    <li><b>Misura senza correzione.</b> Se la correzione è già attiva, spegnila (in Cubase disattiva l'insert sul Monitor; in Equalizer APO spegni il config). Microfono di misura al punto d'ascolto, all'altezza delle orecchie, puntato in avanti tra le due casse. In «Curva obiettivo» scegli «Studio», in «Segnale» scegli «Rumore rosa», uscita sulla scheda delle casse, volume d'ascolto normale.</li>
+    <li>Avvia, aspetta 15 s, premi «Salva posizione». Sposta il microfono di 20–30 cm (sinistra, destra, avanti, indietro, più alto), premi «Azzera media», aspetta e salva di nuovo: 4 o 5 posizioni in tutto.</li>
+    <li>Premi «Calcola correzione». Ottieni la tabella dei filtri e il file per Equalizer APO.</li>
+    <li><b>Cubase Pro (driver ASIO):</b> apri Studio &gt; Control Room, sul canale <i>Monitor</i> metti negli insert <b>Frequency</b> e inserisci le bande della tabella (tipo Peak, frequenza, guadagno, Q), con l'Output del plug-in al valore «Preamp». Gli insert del Monitor si sentono solo in cuffia/casse e non finiscono mai nell'export né nel mixdown.</li>
+    <li><b>Resto di Windows (browser, Spotify, riferimenti):</b> installa Equalizer APO, nel Configurator spunta l'uscita della scheda (es. «Altoparlanti AudioBox 44VSL») e riavvia. Copia il file scaricato in <code>C:\Program Files\EqualizerAPO\config\</code>, apri <code>config.txt</code> nella stessa cartella e sostituisci il contenuto con la riga <code>Include: correzione-studio.txt</code>. Equalizer APO non agisce sull'audio ASIO, quindi non raddoppia la correzione in Cubase.</li>
+    <li><b>Verifica:</b> con la correzione attiva rifai la misura col rumore rosa (dal browser passa da Equalizer APO): le barre devono stare entro ±3 dB. I buchi stretti che restano sono cancellazioni della stanza: non si correggono in EQ.</li>
+  </ol>
+</section>
+
+<section class="band">
   <h2>Procedura in sala</h2>
   <ol>
     <li>Collega l'uscita del computer a un canale stereo del mixer, fader a 0 dB, nessun EQ né effetti sul canale. Usa un microfono di misura omnidirezionale (interfaccia USB o mic USB tipo UMIK-1) al punto regia, a circa 1,5 m d'altezza, puntato verso il palco. Il microfono interno del portatile o del telefono taglia i bassi: per i sub non è affidabile. Da telefono puoi collegare un microfono di misura USB (UMIK-1 o simili) con un adattatore USB-C o Lightning.</li>
@@ -169,6 +197,7 @@ const TGT={
   flat:[[20,0],[20000,0]],
   live:[[20,6],[45,6],[80,4],[125,1.5],[200,0],[2000,0],[4000,-1],[8000,-2.5],[16000,-4.5],[20000,-5.5]],
   club:[[20,8],[40,10],[63,9],[100,5],[160,2],[250,0],[2000,0],[8000,-2],[16000,-4],[20000,-5]],
+  studio:[[20,1.5],[100,1],[1000,0],[10000,-1.5],[20000,-2.5]],
   voce:[[20,-8],[60,-4],[100,0],[4000,0],[8000,-2],[16000,-4],[20000,-5]]
 };
 const HELP={
@@ -279,7 +308,7 @@ $('runBtn').onclick=async()=>{ensureCtx();await ctx.resume();if(running){stopRun
   say(m==='ext'?'In ascolto: fai partire il brano dalla sorgente esterna.':'Analisi in corso. Aspetta almeno 15 s prima di decidere.')};
 $('resetBtn').onclick=()=>{resetAvg();say('Media azzerata.')};
 $('target').onchange=()=>{if(st.m3)compute()};
-$('snapBtn').onclick=()=>{if(!cur){say('Nessuna misura da salvare.',1);return}if(snaps.length>=8)snaps.shift();snaps.push({d3:[...cur.d3],v3:[...cur.v3],dF:[...cur.dF],vF:[...cur.vF]});$('nSnap').textContent=snaps.length;say('Posizione '+snaps.length+' salvata. Sposta il microfono e premi «Azzera media».')};
+$('snapBtn').onclick=()=>{if(!cur){say('Nessuna misura da salvare.',1);return}if(snaps.length>=8)snaps.shift();snaps.push({tg:cur.tg,d3:[...cur.d3],v3:[...cur.v3],dF:[...cur.dF],vF:[...cur.vF]});$('nSnap').textContent=snaps.length;say('Posizione '+snaps.length+' salvata. Sposta il microfono e premi «Azzera media».')};
 $('clrSnap').onclick=()=>{snaps.length=0;$('nSnap').textContent=0;$('useSnaps').checked=false;say('Posizioni cancellate.')};
 
 const bm=new Float32Array(FFT/2),br=new Float32Array(FFT/2),pm=new Float64Array(FFT/2),pr=new Float64Array(FFT/2),td=new Float32Array(4096);
@@ -308,7 +337,7 @@ function compute(){const{m3,r3,mF,rF}=st,tg=TGT[$('target').value];
   let base=raw3.filter((x,i)=>v3[i]&&third[i]>=250&&third[i]<=4000);if(base.length<3)base=raw3.filter((x,i)=>v3[i]);
   const off=base.length?median(base):0;
   const rFd=Array.from(rF,db),rFmax=Math.max(...rFd);
-  cur={d3:raw3.map(x=>x-off),v3,dF:fine.map((f,i)=>db(mF[i])-calAt(f)-rFd[i]-interp(tg,f)-off),vF:fine.map((f,i)=>f>=25&&rFd[i]>rFmax-40),off,r3d,rmax}}
+  cur={tg:$('target').value,d3:raw3.map(x=>x-off),v3,dF:fine.map((f,i)=>db(mF[i])-calAt(f)-rFd[i]-interp(tg,f)-off),vF:fine.map((f,i)=>f>=25&&rFd[i]>rFmax-40),off,r3d,rmax}}
 
 function avgSnaps(){const k=snaps.length,pa=(key,len)=>Array.from({length:len},(_,i)=>db(snaps.reduce((s,x)=>s+10**(x[key][i]/10),0)/k)),va=(key,len)=>Array.from({length:len},(_,i)=>snaps.every(x=>x[key][i]));
   return{d3:pa('d3',third.length),v3:va('v3',third.length),dF:pa('dF',fine.length),vF:va('vF',fine.length)}}
@@ -435,6 +464,58 @@ function drawIR(){const[g,w,h]=setup($('irc')),L=10,R=10,T=10,B=22;const all=[['
     g.strokeStyle=col;g.globalAlpha=.35;g.beginPath();for(let i=i0;i<i1;i+=stp){const x=X(i/sr*1000),y=Y(m.h[i]);i===i0?g.moveTo(x,y):g.lineTo(x,y)}g.stroke();
     g.globalAlpha=1;g.lineWidth=2;g.beginPath();for(let i=i0;i<i1;i+=stp){const x=X(i/sr*1000),y=Y(m.env[i]);i===i0?g.moveTo(x,y):g.lineTo(x,y)}g.stroke();g.lineWidth=1}}
 new ResizeObserver(()=>drawIR()).observe($('irc'));
+/* ---- correzione studio ---- */
+const EQFS=48000;
+function pkDb(f,fc,g,q){const A=10**(g/40),w0=2*Math.PI*fc/EQFS,al=Math.sin(w0)/(2*q),cw=Math.cos(w0);
+  const b0=1+al*A,b1=-2*cw,b2=1-al*A,a0=1+al/A,a1=-2*cw,a2=1-al/A,w=2*Math.PI*f/EQFS,c1=Math.cos(w),s1=Math.sin(w),c2=Math.cos(2*w),s2=Math.sin(2*w);
+  const nr=b0+b1*c1+b2*c2,ni=-(b1*s1+b2*s2),dr=a0+a1*c1+a2*c2,di=-(a1*s1+a2*s2);return 10*Math.log10((nr*nr+ni*ni)/(dr*dr+di*di))}
+function studioDev(){const stT=TGT[$('stCurve').value],src=snaps.length?snaps:cur?[cur]:[];if(!src.length)return null;
+  const ds=src.map(s=>fine.map((f,i)=>s.dF[i]+interp(TGT[s.tg||'flat'],f)-interp(stT,f))),k=ds.length;
+  const d=fine.map((f,i)=>db(ds.reduce((s,x)=>s+10**(x[i]/10),0)/k)),v=fine.map((f,i)=>src.every(s=>s.vF[i]));
+  const base=d.filter((x,i)=>v[i]&&fine[i]>=250&&fine[i]<=4000),off=base.length?median(base):0;
+  const sm=fine.map((f,i)=>{const h=f<250?1:f<1000?2:4;let s=0,n=0;for(let j=i-h;j<=i+h;j++)if(j>=0&&j<fine.length&&v[j]){s+=d[j]-off;n++}return n?s/n:null});
+  return{sm,n:src.length}}
+function fitPEQ(sm,maxN){const fs=fine,idx=fs.map((f,i)=>i).filter(i=>fs[i]>=35&&fs[i]<=12000&&sm[i]!=null);
+  const T=fs.map((f,i)=>sm[i]==null?0:Math.max(-12,Math.min(f>=60?3:0,-sm[i]))),W=fs.map((f,i)=>T[i]>0?0.6:1);
+  const F=[],qMax=(f,g)=>g>0?2:f<250?10:4,resp=list=>idx.map(i=>list.reduce((s,p)=>s+pkDb(fs[i],p.f,p.g,p.q),0));
+  const cost=list=>{const r=resp(list);let c=0;idx.forEach((i,k)=>{const e=T[i]-r[k];c+=W[i]*e*e+(r[k]>3.5?5*(r[k]-3.5)**2:0)});return c};
+  for(let guard=0;F.length<maxN&&guard<maxN*3;guard++){const r=resp(F);let bk=-1,be=0;idx.forEach((i,k)=>{const e=W[i]*Math.abs(T[i]-r[k]);if(e>be){be=e;bk=k}});if(be<1.5)break;
+    const i=idx[bk],g=T[i]-r[bk];if(g>0&&fs[i]<60)break;let a=bk,b=bk;
+    while(a>0&&Math.sign(T[idx[a-1]]-r[a-1])===Math.sign(g)&&Math.abs(T[idx[a-1]]-r[a-1])>Math.abs(g)/2)a--;
+    while(b<idx.length-1&&Math.sign(T[idx[b+1]]-r[b+1])===Math.sign(g)&&Math.abs(T[idx[b+1]]-r[b+1])>Math.abs(g)/2)b++;
+    const bw=Math.max(1/12,Math.log2(fs[idx[b]]/fs[idx[a]])),q=Math.max(0.5,Math.min(qMax(fs[i],g),Math.sqrt(2**bw)/(2**bw-1)));
+    const near=F.find(p=>Math.abs(Math.log2(p.f/fs[i]))<1/6);if(near){near.g=Math.max(-12,Math.min(3,near.g+g));continue}
+    F.push({f:fs[i],g:Math.max(-12,Math.min(3,g)),q})}
+  let c0=cost(F);
+  for(let it=0;it<30;it++){let imp=false;
+    for(const p of F){for(const t of [['g',.5],['g',-.5],['f',2**(1/24)],['f',2**(-1/24)],['q',1.2],['q',1/1.2]]){const o={...p};
+      if(t[0]==='g')p.g=Math.max(-12,Math.min(3,p.g+t[1]));else p[t[0]]*=t[1];
+      p.f=Math.max(35,Math.min(12000,p.f));p.q=Math.max(0.5,Math.min(qMax(p.f,p.g),p.q));if(p.g>0&&p.f<60)p.f=60;
+      const c=cost(F);if(c<c0-1e-6){c0=c;imp=true}else Object.assign(p,o)}}
+    if(!imp)break}
+  return F.filter(p=>Math.abs(p.g)>=0.75).map(p=>({f:p.f>=1000?Math.round(p.f/10)*10:Math.round(p.f),g:Math.round(p.g*10)/10,q:Math.round(p.q*100)/100})).sort((a,b)=>a.f-b.f)}
+let stRes=null;
+const dot=(x,d)=>x.toFixed(d);
+$('stCalc').onclick=()=>{const sd=studioDev();if(!sd){$('stMsg').textContent='Nessuna misura: fai prima la misura col rumore rosa e salva le posizioni.';$('stMsg').className='msg warn';return}
+  const F=fitPEQ(sd.sm,8),corr=fine.map(f=>F.reduce((s,p)=>s+pkDb(f,p.f,p.g,p.q),0)),mx=Math.max(0,...corr),pre=mx>0?-(Math.ceil(mx*2)/2+0.5):0;
+  const after=sd.sm.map((v,i)=>v==null?null:v+corr[i]),rms=a=>{const x=a.filter((v,i)=>v!=null&&fine[i]>=35&&fine[i]<=12000);return Math.sqrt(mean(x.map(v=>v*v)))};
+  stRes={F,pre,sm:sd.sm,corr,after};
+  const crv=$('stCurve').value==='flat'?'piatta':'neutra con leggero tilt',dt=new Date().toLocaleDateString('it-IT');
+  const txt=[`# Correzione studio - Analizzatore sala - ${dt}`,`# Media di ${sd.n} posizion${sd.n>1?'i':'e'}, curva ${crv}. Selettori sulle casse come durante la misura.`,`Preamp: ${dot(pre,1)} dB`,...F.map((p,i)=>`Filter ${i+1}: ON PK Fc ${p.f} Hz Gain ${dot(p.g,1)} dB Q ${dot(p.q,2)}`)].join('\r\n')+'\r\n';
+  stRes.txt=txt;
+  $('stOut').innerHTML=F.length?`<table id="stTab"><tr><th>Banda</th><th>Tipo</th><th>Frequenza</th><th>Guadagno</th><th>Q</th></tr>${F.map((p,i)=>`<tr><td>${i+1}</td><td>Peak</td><td>${p.f} Hz</td><td>${p.g>0?'+':''}${fx(p.g)} dB</td><td>${fx(p.q,2)}</td></tr>`).join('')}<tr><td colspan="2">Preamp / Output</td><td colspan="3">${fx(pre)} dB</td></tr></table><p class="msg" style="margin-top:8px">File per Equalizer APO:</p><pre>${esc(txt)}</pre>`:'';
+  $('stMsg').className='msg'+(sd.n<3?' warn':'');
+  $('stMsg').textContent=(F.length?`${F.length} filtri. Scarto medio da ${fx(rms(sd.sm))} dB a ${fx(rms(after))} dB circa.`:'La risposta è già entro ±1,5 dB: nessun filtro necessario.')+(sd.n<3?` Calcolata su ${sd.n} posizion${sd.n>1?'i':'e'}: per un risultato affidabile salvane 4 o 5.`:` Media di ${sd.n} posizioni.`);
+  $('stDl').disabled=$('stCopy').disabled=!F.length;drawSt()};
+$('stDl').onclick=()=>{if(!stRes)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([stRes.txt],{type:'text/plain'}));a.download='correzione-studio.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('stCopy').onclick=async()=>{if(!stRes)return;try{await navigator.clipboard.writeText(stRes.txt);$('stMsg').textContent='Testo copiato.'}catch(e){$('stMsg').textContent='Copia non riuscita: usa «Scarica».'}};
+function drawSt(){const[g,w,h]=setup($('stc')),L=34,R=8,T=10,B=22,Y=v=>T+(15-Math.max(-15,Math.min(15,v)))/30*(h-T-B);
+  g.fillStyle='#ffffff0c';g.fillRect(L,Y(3),w-L-R,Y(-3)-Y(3));g.font='11px Inter,sans-serif';g.textAlign='right';
+  for(let v=-15;v<=15;v+=3){const y=Math.round(Y(v))+.5;g.strokeStyle=v===0?'#5b656d':'#262c31';g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();if(v%6===0){g.fillStyle='#8a949c';g.fillText((v>0?'+':'')+v,L-6,y+4)}}
+  const X=freqAxis(g,w,h,L,R,T,B);
+  if(!stRes){g.fillStyle='#8a949c';g.textAlign='center';g.font='13px Inter,sans-serif';g.fillText('Premi «Calcola correzione»',(w+L)/2,h/2);return}
+  const v=stRes.sm.map(x=>x!=null);path(g,X,Y,fine,stRes.sm,v,'#e8251a',1.5);path(g,X,Y,fine,stRes.corr,null,'#4ea3e0',2,[5,4]);path(g,X,Y,fine,stRes.after,v,'#e6eaed',2)}
+new ResizeObserver(()=>drawSt()).observe($('stc'));
 setMode();setPair();
 }
 </script>
