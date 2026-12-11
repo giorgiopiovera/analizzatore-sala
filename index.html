@@ -87,7 +87,9 @@ ol{padding-left:20px;margin:0}ol li{margin-bottom:6px;max-width:80ch}
   <div class="ctl">
     <fieldset><legend>1 · Microfono</legend>
       <label>Ingresso<select id="micSel"><option value="">Predefinito</option></select></label>
+      <label>Canale della scheda<select id="micCh"><option value="auto">Automatico (il più forte)</option><option value="0">Ingresso 1 (sinistro)</option><option value="1">Ingresso 2 (destro)</option></select></label>
       <button id="micBtn" class="go">Attiva microfono</button>
+      <div class="hint" id="chLv" style="font-size:.85em;opacity:.8"></div>
       <label>File di calibrazione del microfono (facoltativo)<input type="file" id="calFile" accept=".txt,.cal,.frd,text/plain"></label>
       <button id="noiseBtn">Misura rumore di fondo (3 s, sala in silenzio)</button>
     </fieldset>
@@ -186,7 +188,7 @@ function interp(p,f){if(f<=p[0][0])return p[0][1];for(let i=1;i<p.length;i++)if(
 function say(t,w){const m=$('status');m.textContent=t;m.className='msg'+(w?' warn':'')}
 
 let cal=null;const calAt=f=>cal?interp(cal,f):0;
-let ctx=null,sr=48000,micStream=null,micSrc=null,micAn=null,refAn=null,playGain=null,playSrc=null,songBuf=null,pinkBuf=null,ext=null,running=false,noise=null,thirdMap=null,fineMap=null,subRel=null;
+let ctx=null,sr=48000,micStream=null,micSrc=null,micAn=null,micSpl=null,chAn=[],chSel=0,refAn=null,playGain=null,playSrc=null,songBuf=null,pinkBuf=null,ext=null,running=false,noise=null,thirdMap=null,fineMap=null,subRel=null;
 const st={m3:null,r3:null,mF:null,rF:null,n:0,secs:0,live3:null};
 const nz={acc:null,n:0,until:0};
 const snaps=[];let cur=null;
@@ -213,14 +215,25 @@ async function listDev(){try{const ds=await navigator.mediaDevices.enumerateDevi
 async function openMic(){
   if(micStream)micStream.getTracks().forEach(t=>t.stop());
   const id=$('micSel').value;
-  micStream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
-  if(micSrc)micSrc.disconnect();
-  micSrc=ctx.createMediaStreamSource(micStream);micAn=ctx.createAnalyser();micAn.fftSize=FFT;micAn.smoothingTimeConstant=0;micSrc.connect(micAn);
+  micStream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:2}}});
+  if(micSrc)micSrc.disconnect();if(micSpl)micSpl.disconnect();
+  micSrc=ctx.createMediaStreamSource(micStream);micAn=ctx.createAnalyser();micAn.fftSize=FFT;micAn.smoothingTimeConstant=0;
+  const st=micStream.getAudioTracks()[0].getSettings?micStream.getAudioTracks()[0].getSettings():{};
+  micSrc.channelCountMode='explicit';micSrc.channelInterpretation='discrete';micSrc.channelCount=2;
+  micSpl=ctx.createChannelSplitter(2);micSrc.connect(micSpl);chAn=[0,1].map(i=>{const a=ctx.createAnalyser();a.fftSize=2048;micSpl.connect(a,i);return a});
+  chSel=$('micCh').value==='auto'?0:+$('micCh').value;micSpl.connect(micAn,chSel);
+  console.log('Microfono aperto',micStream.getAudioTracks()[0].label,st);
   $('micBtn').textContent='Microfono attivo';$('micBtn').classList.remove('go');
   await listDev();say('Microfono attivo. Scegli il segnale e premi «'+RUN[mode()]+'».');
 }
 const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 $('micBtn').onclick=async()=>{ensureCtx();await ctx.resume();if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say('Questo browser non dà accesso al microfono: apri la pagina dal link https in Chrome o Safari.',1);return}try{await openMic();if(mobile)say('Microfono attivo. Dal telefono il modo più comodo è «Brano da altra sorgente»: il brano suona dal mixer e il telefono ascolta. Il microfono del telefono perde i bassi: per i sub i valori sono indicativi.')}catch(e){say('Microfono non disponibile ('+e.message+'). Consenti l\'accesso al microfono nelle impostazioni del browser e ricarica la pagina.',1)}};
+$('micCh').onchange=()=>{if(!micSpl)return;const v=$('micCh').value;if(v!=='auto')setCh(+v)};
+function setCh(i){if(!micSpl||i===chSel)return;try{micSpl.disconnect(micAn,chSel)}catch(e){}chSel=i;micSpl.connect(micAn,i)}
+const chBuf=new Float32Array(2048);
+function chMeter(){if(!chAn.length)return;const l=chAn.map(a=>{a.getFloatTimeDomainData(chBuf);let s=0;for(const v of chBuf)s+=v*v;return 10*Math.log10(s/chBuf.length+1e-30)});
+  if($('micCh').value==='auto'){const b=l[1]>l[0]+6?1:l[0]>l[1]+6?0:chSel;if(b!==chSel&&l[b]>-90)setCh(b)}
+  const f=x=>x<-120?'silenzio':Math.round(x)+' dBFS';$('chLv').textContent='Ingresso 1: '+f(l[0])+' · Ingresso 2: '+f(l[1])+' · in uso: '+(chSel+1)+(l[0]<-120&&l[1]<-120?' — Nessun segnale dalla scheda: controlla che Windows riceva audio (Impostazioni audio > Registrazione).':'')}
 $('micSel').onchange=()=>{if(micStream)openMic().catch(e=>say(e.message,1))};
 $('outSel').onchange=async()=>{ensureCtx();if(ctx.setSinkId){try{await ctx.setSinkId($('outSel').value||'');say('Uscita audio cambiata.')}catch(e){say('Uscita non cambiata: '+e.message,1)}}else say('Questo browser non permette di scegliere l\'uscita: usa le impostazioni audio del sistema.',1)};
 $('vol').oninput=()=>{if(playGain)playGain.gain.value=+$('vol').value};
@@ -272,7 +285,7 @@ $('clrSnap').onclick=()=>{snaps.length=0;$('nSnap').textContent=0;$('useSnaps').
 const bm=new Float32Array(FFT/2),br=new Float32Array(FFT/2),pm=new Float64Array(FFT/2),pr=new Float64Array(FFT/2),td=new Float32Array(4096);
 let last=performance.now();
 function acc(k,v,a){if(!st[k]){st[k]=Float64Array.from(v);return}const s=st[k];for(let i=0;i<s.length;i++)s[i]+=a*(v[i]-s[i])}
-function tick(){const now=performance.now(),dt=Math.min(0.5,(now-last)/1000);last=now;if(!micAn)return;
+function tick(){const now=performance.now(),dt=Math.min(0.5,(now-last)/1000);last=now;if(!micAn)return;chMeter();
   micAn.getFloatTimeDomainData(td);let s=0,pk=0;for(const v of td){s+=v*v;if(Math.abs(v)>pk)pk=Math.abs(v)}
   const rms=db(s/td.length),pkd=20*Math.log10(pk+1e-12);
   $('lv').textContent=pkd>-1?'CLIP':Math.round(rms)+' dBFS';$('lvP').classList.toggle('clip',pkd>-1);
